@@ -4,6 +4,8 @@
 
 ![A title lands behind a dancer, splits into layers, then a title finds a place away from a face](docs/film.webp)
 
+[Watch the full film](https://github.com/martin-rosende/titular/releases/download/v0.1.0/titular-film.mp4) (38 seconds, with sound). titular drew every title in it.
+
 ```bash
 npx skills add martin-rosende/titular
 ```
