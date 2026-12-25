@@ -145,12 +145,12 @@
   }
   const hex = (x) => Math.round(clamp(x) * 255).toString(16).padStart(2, '0');
 
-  /** Words grouped into short lines. A phrase ends at a pause or a punctuation mark, and is split evenly so no line is left with one lonely word. */
+  /** Words grouped into short lines. A phrase ends at a pause, a punctuation mark or the end of a subtitle, and is split evenly so no line is left with one lonely word. */
   function group(words, max) {
     const phrases = [];
     for (const w of words) {
       const last = phrases.at(-1)?.at(-1);
-      if (!last || w.a - last.b > 0.6 || /[.,;:!?…]$/.test(last.t)) phrases.push([w]); else phrases.at(-1).push(w);
+      if (!last || last.end || w.a - last.b > 0.6 || /[.,;:!?…]$/.test(last.t)) phrases.push([w]); else phrases.at(-1).push(w);
     }
     const lines = phrases.flatMap((p) => {
       const count = Math.ceil(p.length / max);

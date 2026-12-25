@@ -63,6 +63,20 @@ test('no caption line is left with one lonely word', () => {
   assert.deepEqual(s.lines.map((l) => l.ws.length), [3, 2]);
 });
 
+test('words from two subtitles do not share a line, unless each subtitle is one word', () => {
+  const lines = (srt) => { const s = Titular.resolve({captions: parseCaptions(srt)}); Titular.html(s, 0.1, 1080, 1920); return s.lines.map((l) => l.ws.map((w) => w.t).join(' ')); };
+  assert.deepEqual(lines('00:00.000 --> 00:01.000\nin the file\n\n00:01.100 --> 00:02.000\nwith captions'), ['in the file', 'with captions']);
+  assert.deepEqual(lines('00:00.000 --> 00:00.500\nin\n\n00:00.500 --> 00:01.000\nthe'), ['in the']);
+});
+
+test('--y and --set change captions', () => {
+  writeFileSync(path.join(dir, 'y.srt'), '1\n00:00:00,000 --> 00:00:01,000\nHello there\n');
+  const shot = (...a) => { const r = cli('--captions', 'y.srt', '--size', '200x360', ...a, '-o', 'y.png'); assert.equal(r.status, 0, r.stderr); return readFileSync(path.join(dir, 'y.png')); };
+  const plain = shot();
+  assert.notDeepEqual(shot('--y', '30'), plain); assert.notDeepEqual(shot('--set', 'size=12'), plain);
+  assert.match(cli('--captions', 'y.srt', '--x', '20', '-o', 'y.png').stderr, /Unknown setting "x"/);
+});
+
 test('renders a transparent video with the right length, and it ends empty', () => {
   const r = cli('Hello\n*world*', '--size', '360x640', '--fps', '25', '--dur', '2', '-o', 'a b.mov');
   assert.equal(r.status, 0, r.stderr);

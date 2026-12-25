@@ -247,7 +247,8 @@ async function main() {
   let items = [];
   if (o.plan) { try { items = JSON.parse(readFileSync(o.plan, 'utf8')); } catch (e) { die(`${o.plan}: ${e.message}`); } if (!Array.isArray(items)) die(`${o.plan} must be a list: [{"text": "...", "style": "...", "at": 0}]`); if (o.behind) items = items.map((i) => ({behind: true, ...i})); }
   if (positionals.length) items.push({text: positionals.join(' ').replaceAll('\\n', '\n'), style: o.style, ...common});
-  if (o.captions) items.push({captions: readCaptions(o.captions), ...(o['caption-style'] ? {style: o['caption-style']} : {})});
+  const {behind, ...look} = positionals.length ? {} : common; // next to a title, --y and --set belong to the title
+  if (o.captions) items.push({captions: readCaptions(o.captions), ...look, ...(o['caption-style'] ? {style: o['caption-style']} : {})});
   if (mode === 'sheet' && !items.length) items.push({...common}); // no words given: each style shows its own sample
   if (!items.length) die('Nothing to draw');
   try { if (mode !== 'sheet') items.forEach((i) => Titular.resolve({...i})); } catch (e) { die(e.message); }

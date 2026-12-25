@@ -27,7 +27,9 @@ export function parseCaptions(raw, name = 'captions') {
       const lines = block.trim().split('\n'), i = lines.findIndex((l) => l.includes('-->'));
       if (i < 0) return [];
       const [a, b] = lines[i].split('-->').map((x) => seconds(x.trim().split(/\s/)[0]));
-      return spread(lines.slice(i + 1).join(' '), a, b);
+      const ws = spread(lines.slice(i + 1).join(' '), a, b);
+      if (ws.length > 1) ws.at(-1).end = true; // files with one word per entry are still grouped
+      return ws;
     });
   }
   words = words.filter((w) => w.t);
