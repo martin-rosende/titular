@@ -61,7 +61,7 @@ Captions come from `.srt`, `.vtt`, or `.json` with word times (Whisper with `--w
 
 ## What it decides for you
 
-With `--over`, it looks at three moments of the footage and picks a height where the words are readable, away from faces (faces: macOS only) and from the Reels and TikTok buttons. It switches to dark letters on bright footage and adds a soft shade when nothing else works. It prints what it did. `--x`, `--y`, `--shade` or `--set color=#ffffff` override it.
+With `--over`, it looks at the footage about three times a second and picks a height where the words are readable, away from faces (faces: macOS only) and from the Reels and TikTok buttons. It switches to dark letters on bright footage and adds a soft shade when nothing else works. It prints what it did. `--x`, `--y`, `--shade` or `--set color=#ffffff` override it.
 
 `--dur` defaults to the time a viewer needs to read it. `--behind` cuts the person out and puts the title behind them (macOS): best with `poster` and one to three short words, on a shot where the person stands clear of the background and covers less than a third of the letters.
 

@@ -70,7 +70,7 @@ Node 22 or later, Chrome (or Edge, Brave, Chromium) and ffmpeg. No npm packages,
 
 ## How it works
 
-A small engine draws the title as HTML for an exact moment in time, with no clock, so the same command gives the same video. Chrome captures the frames, eight moments per frame are averaged for motion blur, and ffmpeg writes the file. To place a title, it samples three moments of the footage, scores every height for contrast, clutter and faces, and keeps the best one.
+A small engine draws the title as HTML for an exact moment in time, with no clock, so the same command gives the same video. Chrome captures the frames, eight moments per frame are averaged for motion blur, and ffmpeg writes the file. To place a title, it looks at the footage about three times a second, scores every height for contrast, clutter and faces, and keeps the best one.
 
 ```bash
 node --test tests/*.test.mjs

@@ -121,10 +121,10 @@ const frameAt = (video, t, W, H) => {
   return r.stdout?.length ? `data:image/jpeg;base64,${r.stdout.toString('base64')}` : null;
 };
 
-/** Three moments of the video while a title is on screen, and where the faces are (macOS only). */
+/** The video at several moments while a title is on screen, and where the faces are (macOS only). */
 function glance(video, s, W, H) {
-  const k = 480 / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k);
-  const frames = [0.15, 0.5, 0.85].map((x) => frameAt(video, s.at + s.dur * x, w, h)).filter(Boolean), faces = [], tool = process.platform === 'darwin' && cutoutTool(true);
+  const k = 960 / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k);
+  const frames = globalThis.Titular.moments(s.dur).map((x) => frameAt(video, s.at + s.dur * x, w, h)).filter(Boolean), faces = [], tool = process.platform === 'darwin' && cutoutTool(true);
   if (tool) for (const f of frames) {
     const r = spawnSync(tool, ['faces'], {input: Buffer.from(f.split(',')[1], 'base64'), encoding: 'utf8'});
     if (r.status === 0) faces.push(...JSON.parse(r.stdout));

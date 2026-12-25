@@ -29,6 +29,9 @@
   /** Seconds a viewer needs: time to notice it, plus reading at 15 characters per second. */
   const readTime = (text) => n(Math.max(1.8, 1 + plain(text).length / 15));
 
+  /** When to look at the footage behind a title: about three times a second, because people move. From 0 to 1. */
+  const moments = (dur) => { const k = clamp(Math.ceil(dur * 3), 3, 10); return Array.from({length: k}, (_, i) => (i + 0.5) / k); };
+
   function mark(s, q, seed) {
     if (s.mark === 'none' || q <= 0) return '';
     const c = s.markColor, base = 'position:absolute;z-index:-1;';
@@ -97,7 +100,7 @@
         'text-transform': CASE[s.case2], 'text-shadow': s.glow ? `0 0 .18em ${s.color2}${hex(s.glow * 0.75)},0 0 .5em ${s.color2}${hex(s.glow * 0.45)}` : undefined,
         ...(s.font2 ? {'font-family': family(s.font2), 'font-weight': s.weight2} : {}), ...(s.tracking2 !== null || track ? {'letter-spacing': `${n((s.tracking2 ?? s.tracking) + track)}em`} : {}),
       };
-      return `<span class="tw strong" style="${css(st)}">${mark(s, out3((t - starts - 0.22) / 0.34), k + chars)}${html}</span>`;
+      return `<span class="tw strong" style="${css(st)}">${mark(s, out3((t - starts - (s.mark === 'marker' || s.mark === 'label' ? -0.1 : 0.22)) / 0.34), k + chars)}${html}</span>`;
     };
 
     const body = lines.map((line, l) => {
@@ -258,9 +261,10 @@
   const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
   async function look(url) {
-    const img = new Image(), c = document.createElement('canvas');
-    img.src = url; await img.decode(); c.width = c.height = GRID;
-    const x = c.getContext('2d'); x.drawImage(img, 0, 0, GRID, GRID);
+    const img = await createImageBitmap(await (await fetch(url)).blob()), c = document.createElement('canvas');
+    c.width = c.height = GRID;
+    const x = c.getContext('2d', {willReadFrequently: true}); // reading many pictures back from the graphics card can freeze Chrome
+    x.drawImage(img, 0, 0, GRID, GRID); img.close();
     const d = x.getImageData(0, 0, GRID, GRID).data;
     return Float32Array.from({length: GRID * GRID}, (_, i) => lum(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]));
   }
@@ -325,7 +329,7 @@
     for (const y of spots) for (const ink of inks) for (const shade of ink.dark ? [s.shade] : shades) {
       const at = {...box, t: y / 100 - half, b: y / 100 + half}, j = judge(pics, ink.words, (y - home) / 100, shade, share);
       const face = Math.max(0, ...faces.map((f) => (Math.max(0, Math.min(at.r, f.r) - Math.max(at.l, f.l)) * Math.max(0, Math.min(at.b, f.b) - Math.max(at.t, f.t))) / ((f.r - f.l) * (f.b - f.t))));
-      const score = 2.4 * clamp((j.worst - 1.3) / 3.2) - (j.worst < 2.5 ? 1 : 0) - 5 * Math.min(0.25, j.clutter) - Math.abs(y - home) / 90 - (item.behind ? 0 : 3 * face) - ink.cost - shade * (0.7 + 3 * bright);
+      const score = 2.4 * clamp((j.worst - 1.3) / 3.2) - (j.worst < 2.5 ? 1 : 0) - 5 * Math.min(0.25, j.clutter) - Math.abs(y - home) / 90 - (item.behind ? 0 : 3 * face) - ink.cost - shade * (0.7 + 5 * bright);
       if (!best || score > best.score + 1e-6) best = {score, y, ink, shade, ...j};
     }
     const did = [];
@@ -341,5 +345,5 @@
     return did.join(', ');
   }
 
-  globalThis.Titular = {SAFE, look, place, area, FONTS, TITLES, CAPTIONS, resolve, html, fit, loadFonts, readTime, plain};
+  globalThis.Titular = {SAFE, moments, look, place, area, FONTS, TITLES, CAPTIONS, resolve, html, fit, loadFonts, readTime, plain};
 })();
