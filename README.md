@@ -2,7 +2,7 @@
 
 **Video titles that look designed.** A skill for Claude Code, Codex, Cursor and other agents. It also works as a plain command.
 
-FILM
+https://github.com/user-attachments/assets/3c3ab9fb-3cb8-4fd0-8692-68e8157f2a96
 
 titular drew every title in this film.
 
