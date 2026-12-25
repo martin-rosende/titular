@@ -64,8 +64,9 @@ function findChrome() {
 /** A private headless Chrome, driven over its own debugging socket. */
 async function openStage(W, H) {
   const profile = tempDir();
-  const chrome = spawn(findChrome(), ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--force-color-profile=srgb', '--allow-file-access-from-files', '--disable-extensions', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'], {stdio: ['ignore', 'ignore', 'pipe']});
-  const close = () => { chrome.kill('SIGKILL'); removeTemp(profile); };
+  const chrome = spawn(findChrome(), ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--force-color-profile=srgb', '--allow-file-access-from-files', '--disable-extensions', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'], {stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32'});
+  // Chrome's helpers are killed with it, or on Linux they write to the profile while it is being deleted.
+  const close = () => { try { process.platform === 'win32' ? chrome.kill('SIGKILL') : process.kill(-chrome.pid, 'SIGKILL'); } catch { /* already closed */ } removeTemp(profile); };
   process.prependListener('exit', close);
   const url = await new Promise((ok, no) => {
     let log = '';
@@ -140,7 +141,9 @@ async function prepare(items, W, H, frames, faces) {
   // A letter the font lacks is drawn by the fallback, so it measures almost the same with and without the font. Emoji are always drawn by the system.
   const missing = (font, text) => [...new Set(text)].filter((ch) => {
     const width = (f) => { cx.font = `80px ${f}`; return cx.measureText(ch).width; };
-    return ch.trim() && !/\p{Extended_Pictographic}|\uFE0F|\u200D/u.test(ch) && ['monospace', 'serif'].every((f) => Math.abs(width(`"Titular ${font}", ${f}`) - width(f)) < 0.5);
+    // Where no other font has the letter either (a bare Linux), it is drawn as the same empty box as a code that is never a letter.
+    const look = (c) => { cx.font = `80px "Titular ${font}"`; cx.clearRect(0, 0, 300, 150); cx.fillText(c, 20, 100); return cx.getImageData(0, 0, 300, 150).data.join(); };
+    return ch.trim() && !/\p{Extended_Pictographic}|\uFE0F|\u200D/u.test(ch) && (['monospace', 'serif'].every((f) => Math.abs(width(`"Titular ${font}", ${f}`) - width(f)) < 0.5) || look(ch) === look('\u{10FFFE}'));
   });
   for (const [i, s] of globalThis.items.entries()) {
     const name = s.captions ? 'captions' : `"${Titular.plain(s.text)}"`, k = Titular.fit(s, stage, W, H);
@@ -178,7 +181,7 @@ const ENCODE = {
   webm: ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '24', '-row-mt', '1', '-auto-alt-ref', '0'],
   mp4: ['-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-movflags', '+faststart'],
 };
-const BT709 = 'scale=out_color_matrix=bt709:out_range=tv';
+const BT709 = 'scale=out_color_matrix=bt709:out_range=tv,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709'; // ffmpeg 6 loses the tags without setparams
 
 const BLUR = 8; // moments drawn inside each frame while a title moves
 /** Averages those moments into one frame, like a camera shutter. Alpha is multiplied in first, or the edges turn dark. */
