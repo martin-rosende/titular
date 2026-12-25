@@ -2,9 +2,7 @@
 
 **Video titles that look designed.** A skill for Claude Code, Codex, Cursor and other agents. It also works as a plain command.
 
-![Eight clips with titles made by titular](docs/reel.webp)
-
-Each title above is one command. titular chose where it sits and whether the letters are light or dark.
+![A title lands behind a dancer, splits into layers, then a title finds a place away from a face](docs/film.webp)
 
 ```bash
 npx skills add martin-rosende/titular
@@ -15,6 +13,10 @@ In Claude Code you can also use `/plugin install titular --marketplace martin-ro
 Then ask your agent:
 
 > Put a title on dance.mp4: "Move like this". Make it go behind the dancer.
+
+![Eight clips with titles made by titular](docs/reel.webp)
+
+Each title above is one command. titular chose where it sits and whether the letters are light or dark.
 
 ## Why
 
