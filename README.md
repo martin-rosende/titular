@@ -63,7 +63,7 @@ Node 22 or later, Chrome (or Edge, Brave, Chromium) and ffmpeg. No npm packages,
 
 ## Limits
 
-- Titles behind a person and face detection use Apple's Vision framework, so they need macOS and Apple's command line tools. Everything else is made to work on Linux and Windows too, but has only been tested on macOS so far.
+- Titles behind a person and face detection use Apple's Vision framework, so they need macOS and Apple's command line tools. Everything else is tested on macOS and Linux. Windows should work but has not been tested yet.
 - The cutout is good, not perfect: fast hands and loose hair can show a thin edge.
 - HDR video comes out as SDR. For HDR projects, export the transparent `.mov` and add it in your editor.
 - The fonts cover Latin alphabets. Other scripts fall back to a system font, and titular warns you.

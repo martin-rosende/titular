@@ -61,32 +61,32 @@ function findChrome() {
   return found ?? die('Chrome was not found. Install Chrome, or set TITULAR_CHROME to its path');
 }
 
-/** A private headless Chrome, driven over its own debugging socket. */
+/** A private headless Chrome, driven over its own debugging pipe. */
 async function openStage(W, H) {
   const profile = tempDir();
-  const chrome = spawn(findChrome(), ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--force-color-profile=srgb', '--allow-file-access-from-files', '--disable-extensions', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'], {stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32'});
+  const chrome = spawn(findChrome(), ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--force-color-profile=srgb', '--allow-file-access-from-files', '--disable-extensions', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'], {stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32'});
   // Chrome's helpers are killed with it, or on Linux they write to the profile while it is being deleted.
   const close = () => { try { process.platform === 'win32' ? chrome.kill('SIGKILL') : process.kill(-chrome.pid, 'SIGKILL'); } catch { /* already closed */ } removeTemp(profile); };
   process.prependListener('exit', close);
-  const url = await new Promise((ok, no) => {
-    let log = '';
-    const timer = setTimeout(() => no(new Error(`Chrome did not start: ${log.slice(-300)}`)), 30000);
-    chrome.stderr.on('data', (d) => { log += d; const m = log.match(/ws:\/\/\S+/); if (m) { clearTimeout(timer); ok(m[0]); } });
-    chrome.on('exit', () => no(new Error(`Chrome closed: ${log.slice(-300)}`)));
-  });
-  const ws = new WebSocket(url), waiting = new Map(), events = new Map();
-  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('Could not talk to Chrome')); });
-  let id = 0, sessionId, dead;
-  const fail = (m) => { dead = new Error(m); for (const w of waiting.values()) w.no(dead); waiting.clear(); };
-  ws.onmessage = ({data}) => {
-    const m = JSON.parse(data);
+  // A pipe and not a WebSocket: Node closes a WebSocket when a picture is bigger than 4 MB. Messages end with a zero byte.
+  const [, , errors, input, output] = chrome.stdio, waiting = new Map(), events = new Map();
+  let id = 0, sessionId, dead, log = '', parts = [];
+  const fail = (m) => { dead ??= new Error(m); for (const w of waiting.values()) w.no(dead); waiting.clear(); };
+  errors.on('data', (d) => { log = (log + d).slice(-300); });
+  input.on('error', () => {}); // the exit event tells what happened
+  chrome.on('error', (e) => fail(`Chrome did not start: ${e.message}`));
+  chrome.on('exit', () => fail(`Chrome closed: ${log}`));
+  const receive = (m) => {
     if (m.id) { const w = waiting.get(m.id); if (!w) return; waiting.delete(m.id); m.error ? w.no(new Error(m.error.message)) : w.ok(m.result); } else if (m.method === 'Inspector.targetCrashed') fail('Chrome ran out of memory. Try a smaller --size'); else events.get(m.method)?.();
   };
-  ws.onclose = () => fail('Chrome closed');
+  output.on('data', (d) => {
+    for (let end; (end = d.indexOf(0)) >= 0; d = d.subarray(end + 1)) { receive(JSON.parse(Buffer.concat([...parts, d.subarray(0, end)]))); parts = []; }
+    if (d.length) parts.push(d);
+  });
   const send = (method, params = {}) => new Promise((ok, no) => {
     if (dead) return no(dead);
     const timer = setTimeout(() => fail('Chrome stopped answering'), 60000), end = (f) => (x) => { clearTimeout(timer); f(x); };
-    waiting.set(++id, {ok: end(ok), no: end(no)}); ws.send(JSON.stringify({id, method, params, sessionId}));
+    waiting.set(++id, {ok: end(ok), no: end(no)}); input.write(`${JSON.stringify({id, method, params, sessionId})}\0`);
   });
   const {targetInfos} = await send('Target.getTargets');
   ({sessionId} = await send('Target.attachToTarget', {targetId: targetInfos.find((t) => t.type === 'page').targetId, flatten: true}));
@@ -103,7 +103,7 @@ async function openStage(W, H) {
   };
   const shot = async () => Buffer.from((await send('Page.captureScreenshot', {format: 'png', optimizeForSpeed: true, captureBeyondViewport: false})).data, 'base64');
   const resize = (w, h) => send('Emulation.setDeviceMetricsOverride', {width: w, height: h, deviceScaleFactor: 1, mobile: false});
-  return {evaluate, shot, resize, close: () => { process.off('exit', close); ws.close(); close(); }};
+  return {evaluate, shot, resize, close: () => { process.off('exit', close); close(); }};
 }
 
 function probe(file) {

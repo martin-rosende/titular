@@ -100,6 +100,12 @@ test('captions and a plan together, and other formats', () => {
   for (const ext of ['webm', 'mp4', 'gif', 'png']) { const r = cli('--plan', 'p.json', '--captions', 'c.srt', '--size', '200x360', '--fps', '10', '--sharp', '-o', `x.${ext}`); assert.equal(r.status, 0, ext + r.stderr); assert.ok(readFileSync(path.join(dir, `x.${ext}`)).length > 500); }
 });
 
+test('a very detailed 4K picture is not too big for Chrome to hand over', () => {
+  ff('-f', 'lavfi', '-i', 'color=gray:s=3840x2160:r=10:d=1,noise=alls=60:allf=t', '-pix_fmt', 'yuv420p', 'noise.mp4');
+  const r = cli('Hi', '--over', 'noise.mp4', '--dur', '1', '-o', 'noise.png');
+  assert.equal(r.status, 0, r.stderr); assert.ok(readFileSync(path.join(dir, 'noise.png')).length > 5e6);
+});
+
 test('stops before doing damage or wasting time', () => {
   symlinkSync('flat.mp4', path.join(dir, 'link.mp4'));
   const before = readFileSync(path.join(dir, 'flat.mp4')).length;
