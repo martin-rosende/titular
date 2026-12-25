@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>titular: your words in every style</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Type a title and see it move in 22 styles, over real footage.">
+<style>
+  @font-face{font-family:UI;src:url(skills/titular/fonts/InterTight.ttf);font-weight:100 900}
+  @font-face{font-family:Serif;src:url(skills/titular/fonts/InstrumentSerif-Italic.ttf)}
+  *{box-sizing:border-box;margin:0}
+  body{background:#0d0d0e;color:#f3f1ec;font:500 15px/1.45 UI,system-ui,sans-serif;font-kerning:normal;-webkit-font-smoothing:antialiased}
+  i{font-style:normal}
+  header{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:center;padding:14px 24px;background:#0d0d0e;border-bottom:1px solid #26262a}
+  h1{font:400 30px/1 Serif;letter-spacing:-.01em}
+  textarea{width:100%;height:58px;resize:none;background:#1a1a1d;color:inherit;border:1px solid #3a3a40;border-radius:10px;padding:7px 14px;font:inherit;font-size:16px;line-height:21px}
+  :focus-visible{outline:2px solid #e4ff45;outline-offset:2px}
+  .looks{display:flex;gap:6px}
+  .looks button{width:34px;height:44px;padding:0;border:0;border-radius:7px;background-size:cover;background-position:center;cursor:pointer;opacity:.6}
+  .looks button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 2px #0d0d0e,0 0 0 4px #f3f1ec}
+  main{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px 16px;padding:24px;max-width:1720px;margin:auto}
+  figure{min-width:0}
+  .film{position:relative;display:block;width:100%;aspect-ratio:9/16;border:0;padding:0;border-radius:12px;overflow:hidden;background:#1d1d20 center/cover;cursor:pointer;color:inherit}
+  .stage{position:absolute;inset:0 auto auto 0;width:1080px;height:1920px;transform-origin:0 0;pointer-events:none}
+  figcaption{display:grid;grid-template-columns:1fr auto;padding:9px 2px 0}
+  figcaption span{color:#a3a19c;grid-column:1/-1}
+  figcaption output{color:#e4ff45}
+  p{color:#a3a19c}
+  footer{padding:8px 24px 40px;max-width:1720px;margin:auto}
+  footer a{color:inherit}
+  @media(max-width:760px){header{grid-template-columns:1fr;gap:10px;padding:12px 16px}.looks button{flex:1}main{grid-template-columns:1fr 1fr;gap:20px 10px;padding:16px}figcaption span{font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>titular</h1>
+  <textarea id="text" aria-label="Your title. New lines are kept, and words between stars are emphasised" spellcheck="false">What nobody
+*tells you*</textarea>
+  <div class="looks" role="group" aria-label="Footage"></div>
+</header>
+<main></main>
+<footer><p>Words between *stars* get the accent. Click a style to copy its command. Stills from <a href="https://mixkit.co/">Mixkit</a>.</p></footer>
+<script src="skills/titular/engine/styles.js"></script>
+<script src="skills/titular/engine/titular.js"></script>
+<script>
+const {Titular} = window, W = 1080, H = 1920, main = document.querySelector('main'), field = document.getElementById('text');
+const STILLS = ['beach', 'cafe', 'tokyo', 'poppies', 'studio', 'court', 'coffee', 'runner'];
+const FACES = {cafe: [{l: 0.21, r: 0.59, t: 0.27, b: 0.53}], court: [{l: 0.61, r: 0.77, t: 0.09, b: 0.2}], poppies: [{l: 0.54, r: 0.7, t: 0.4, b: 0.51}]}; // found once with the cutout tool
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let look = 'mix', turn = 0;
+
+const tiles = Object.entries(Titular.TITLES).map(([style, {use}], i) => {
+  const f = document.createElement('figure');
+  f.innerHTML = `<button class="film" aria-label="Copy the command for ${style}"><div class="stage" aria-hidden="true"></div></button><figcaption>${style}<output></output><span>${use}</span></figcaption>`;
+  main.append(f);
+  const tile = {style, film: f.querySelector('.film'), stage: f.querySelector('.stage'), said: f.querySelector('output'), mix: STILLS[(i * 3) % STILLS.length], seen: false, start: 0};
+  tile.film.onclick = async () => {
+    const line = `node ~/.claude/skills/titular/scripts/titular.mjs '${words().replaceAll("'", "'\\''").replaceAll('\n', '\\n')}' --style ${style} --over video.mp4`;
+    try { await navigator.clipboard.writeText(line); tile.said.textContent = 'copied'; } catch { tile.said.textContent = 'could not copy'; }
+    setTimeout(() => { tile.said.textContent = ''; }, 1400);
+  };
+  return tile;
+});
+const words = () => (/[^\s*]/.test(field.value) ? field.value.trim() : 'What nobody\n*tells you*');
+
+// The stills are read through a canvas so each title can find its place. Opened from disk, the browser blocks that, and titles stay at their default spot.
+const pictures = new Map(), picture = (name) => { if (!pictures.has(name)) pictures.set(name, Titular.look(`docs/stills/${name}.jpg`).then((p) => [p], () => [])); return pictures.get(name); };
+
+async function compose() {
+  const mine = ++turn;
+  for (const [i, t] of tiles.entries()) {
+    const name = look === 'mix' ? t.mix : look, item = {text: words(), style: t.style, dur: 3.4}, s = Titular.resolve(item);
+    await Titular.loadFonts([s], 'skills/titular/fonts/');
+    const pics = await picture(name);
+    if (mine !== turn) return;
+    t.film.style.backgroundImage = `url(docs/stills/${name}.jpg)`;
+    Titular.fit(s, t.stage, W, H); Titular.place(s, item, t.stage, pics, FACES[name] ?? [], W, H);
+    t.item = s; t.start = performance.now() / 1000 + (i % 5) * 0.12; t.last = '';
+  }
+}
+const resize = () => tiles.forEach((t) => { t.stage.style.transform = `scale(${t.film.clientWidth / W})`; });
+
+const watch = new IntersectionObserver((es) => es.forEach((e) => { tiles.find((t) => t.film === e.target).seen = e.isIntersecting; }));
+tiles.forEach((t) => watch.observe(t.film));
+function frame(now) {
+  for (const t of tiles) if (t.item && t.seen) {
+    const at = still.matches ? t.item.dur * 0.6 : (((now / 1000 - t.start) % 4) + 4) % 4, html = Titular.html(t.item, at, W, H);
+    if (html !== t.last) t.stage.innerHTML = t.last = html;
+  }
+  requestAnimationFrame(frame);
+}
+
+const looks = document.querySelector('.looks');
+for (const name of ['mix', ...STILLS]) {
+  const b = document.createElement('button');
+  b.setAttribute('aria-label', name === 'mix' ? 'A different picture for each style' : name); b.setAttribute('aria-pressed', name === look);
+  b.style.backgroundImage = name === 'mix' ? 'linear-gradient(135deg,#7fb4c0 33%,#f0b23c 33% 66%,#d8402a 66%)' : `url(docs/stills/${name}.jpg)`;
+  b.onclick = () => { look = name; for (const x of looks.children) x.setAttribute('aria-pressed', x === b); compose(); };
+  looks.append(b);
+}
+let wait;
+field.oninput = () => { clearTimeout(wait); wait = setTimeout(compose, 180); };
+addEventListener('resize', resize); resize(); compose(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
